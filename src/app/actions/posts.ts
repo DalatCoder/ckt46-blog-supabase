@@ -22,15 +22,28 @@ export async function createPost(formData: FormData) {
     throw new Error('Not authenticated')
   }
 
+  // Check if admin
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single()
+
+  if (profile?.role !== 'admin') {
+    throw new Error('Only admin can create posts')
+  }
+
   const title = formData.get('title') as string
   const content = formData.get('content') as string
   const excerpt = formData.get('excerpt') as string
   const status = formData.get('status') as string
+  const category_id = formData.get('category_id') as string
 
   const { data, error } = await supabase
     .from('posts')
     .insert({
       author_id: user.id,
+      category_id: category_id || null,
       title,
       slug: generateSlug(title),
       content,
@@ -43,12 +56,12 @@ export async function createPost(formData: FormData) {
 
   if (error) {
     console.error('Error creating post:', error)
-    redirect('/dashboard/posts/new?error=Could not create post')
+    redirect('/admin/posts/new?error=Could not create post')
   }
 
-  revalidatePath('/dashboard')
+  revalidatePath('/admin/posts')
   revalidatePath('/')
-  redirect('/dashboard')
+  redirect('/admin/posts')
 }
 
 export async function updatePost(id: string, formData: FormData) {
@@ -59,10 +72,22 @@ export async function updatePost(id: string, formData: FormData) {
     throw new Error('Not authenticated')
   }
 
+  // Check if admin
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single()
+
+  if (profile?.role !== 'admin') {
+    throw new Error('Only admin can update posts')
+  }
+
   const title = formData.get('title') as string
   const content = formData.get('content') as string
   const excerpt = formData.get('excerpt') as string
   const status = formData.get('status') as string
+  const category_id = formData.get('category_id') as string
 
   const { error } = await supabase
     .from('posts')
@@ -71,20 +96,20 @@ export async function updatePost(id: string, formData: FormData) {
       content,
       excerpt,
       status,
+      category_id: category_id || null,
       published_at: status === 'published' ? new Date().toISOString() : null,
       updated_at: new Date().toISOString()
     })
     .eq('id', id)
-    .eq('author_id', user.id) // security check
 
   if (error) {
     console.error('Error updating post:', error)
-    redirect(`/dashboard/posts/${id}/edit?error=Could not update post`)
+    redirect(`/admin/posts/${id}/edit?error=Could not update post`)
   }
 
-  revalidatePath('/dashboard')
+  revalidatePath('/admin/posts')
   revalidatePath('/')
-  redirect('/dashboard')
+  redirect('/admin/posts')
 }
 
 export async function deletePost(id: string) {
@@ -95,17 +120,27 @@ export async function deletePost(id: string) {
     throw new Error('Not authenticated')
   }
 
+  // Check if admin
+  const { data: profile } = await supabase
+    .from('profiles')
+    .select('role')
+    .eq('id', user.id)
+    .single()
+
+  if (profile?.role !== 'admin') {
+    throw new Error('Only admin can delete posts')
+  }
+
   const { error } = await supabase
     .from('posts')
     .delete()
     .eq('id', id)
-    .eq('author_id', user.id)
 
   if (error) {
     console.error('Error deleting post:', error)
     throw new Error('Could not delete post')
   }
 
-  revalidatePath('/dashboard')
+  revalidatePath('/admin/posts')
   revalidatePath('/')
 }
